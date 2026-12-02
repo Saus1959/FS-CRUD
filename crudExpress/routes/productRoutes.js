@@ -1,0 +1,76 @@
+import { Router } from "express";
+import Product from "../models/product-model.js";
+
+const router = Router();
+
+router.get("/", (req, res) => {
+  Product.find()
+    .then((products) => {
+      res.status(200).json({
+        success: true,
+        message: "Data received succesfully!",
+        products,
+      });
+    })
+    .catch((err) => {
+      console.log(err.message);
+      res.status(500).json({
+        message: "Server issues!",
+      });
+    });
+});
+
+router.get("/:id", (req, res) => {
+  Product.findById(req.params.id)
+    .then((product) => {
+      if (!product) {
+        return res.status(404).json({
+          success: false,
+          message: "Product not found!",
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        message: "Data received successfully!",
+        product,
+      });
+    })
+    .catch((err) => {
+      if (err.name === "CastError") {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid product id!",
+        });
+      }
+
+      console.error(err.message);
+      res.status(500).json({
+        success: false,
+        message: "Server issues!",
+      });
+    });
+});
+
+router.post("/", (req, res) => {
+  Product.create(req.body)
+    .then((products) => {
+      res.status(201).json({
+        success: true,
+        message: "Product(s) created successfully!",
+        products,
+      });
+    })
+    .catch((err) => {
+      if (err.code === 11000) {
+        return res.status(409).json({ error: "Product slug already exists" });
+      }
+      if (err.name === "ValidationError") {
+        return res.status(400).json({ error: err.message });
+      }
+      console.error(err);
+      res.status(500).json({ error: "Server error" });
+    });
+});
+
+export default router;
