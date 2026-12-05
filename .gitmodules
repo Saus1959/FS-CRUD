@@ -1,0 +1,3 @@
+[submodule "crudfront"]
+	path = crudfront
+	url = https://github.com/Saus1959/crudFront.git
