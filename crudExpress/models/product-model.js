@@ -1,5 +1,12 @@
 import mongoose, { Schema } from "mongoose";
 
+const slugify = (str) =>
+  str
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-") // всё, кроме латиницы и цифр, в дефис
+    .replace(/^-+|-+$/g, "");
+
 const productSchema = new Schema(
   {
     title: {
@@ -61,6 +68,12 @@ const productSchema = new Schema(
     timestamps: true,
   },
 );
+
+productSchema.pre("validate", function () {
+  if (this.title && (!this.slug || this.isModified("title"))) {
+    this.slug = slugify(this.title);
+  }
+});
 
 const Product =
   mongoose.models.Product || mongoose.model("Product", productSchema);

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import Product from "../models/product-model.js";
+import { upload } from "../middleware/upload.js";
 
 const router = Router();
 
@@ -52,13 +53,42 @@ router.get("/:id", (req, res) => {
     });
 });
 
-router.post("/", (req, res) => {
-  Product.create(req.body)
-    .then((products) => {
+router.get("/slug/:slug", (req, res) => {
+  Product.findOne({ slug: req.params.slug })
+    .then((product) => {
+      if (!product) {
+        return res.status(404).json({
+          success: false,
+          message: "Product not found!",
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        message: "Data received successfully!",
+        product,
+      });
+    })
+    .catch((err) => {
+      console.error(err.message);
+      res.status(500).json({
+        success: false,
+        message: "Server issues!",
+      });
+    });
+});
+
+router.post("/", upload.array("images", 10), (req, res) => {
+  const body = {
+    ...req.body,
+    images: (req.files ?? []).map((f) => `/uploads/${f.filename}`),
+  };
+  Product.create(body)
+    .then((product) => {
       res.status(201).json({
         success: true,
-        message: "Product(s) created successfully!",
-        products,
+        message: "Product created successfully!",
+        product,
       });
     })
     .catch((err) => {
@@ -70,6 +100,30 @@ router.post("/", (req, res) => {
       }
       console.error(err);
       res.status(500).json({ error: "Server error" });
+    });
+});
+
+router.delete("/slug/:slug", (req, res) => {
+  Product.deleteOne({ slug: req.params.slug })
+    .then((product) => {
+      if (product.deletedCount === 0) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      res.status(200).json({
+        success: true,
+        message: "Product deleted sucessfuly!",
+        product,
+      });
+    })
+    .catch((err) => {
+      if (error.name === "CastError" || error.name === "BSONError") {
+        return res.status(400).json({ message: "Invalid ID format" });
+      }
+
+      // 4. Handle unexpected database or server errors
+      console.error("Delete error:", error);
+      res.status(500).json({ message: "Internal server error" });
     });
 });
 
