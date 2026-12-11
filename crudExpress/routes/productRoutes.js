@@ -103,6 +103,42 @@ router.post("/", upload.array("images", 10), (req, res) => {
     });
 });
 
+router.patch("/slug/:slug", upload.array("images", 10), (req, res) => {
+  const { slug, images, ...updates } = req.body;
+
+  if (updates.discountPrice === "") updates.discountPrice = null;
+
+  if (req.files?.length) {
+    updates.images = req.files.map((f) => `/uploads/${f.filename}`);
+  }
+
+  Product.findOneAndUpdate({ slug: req.params.slug }, updates, {
+    returnDocument: "after",
+    runValidators: true,
+  })
+    .then((product) => {
+      if (!product) {
+        return res.status(404).json({ error: "Product not found!" });
+      }
+
+      res.status(200).json({
+        success: true,
+        message: "Product updated successfully!",
+        product,
+      });
+    })
+    .catch((err) => {
+      if (err.name === "ValidationError") {
+        return res.status(400).json({ error: err.message });
+      }
+      if (err.name === "CastError") {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
+      console.error(err.message);
+      res.status(500).json({ error: "Server error" });
+    });
+});
+
 router.delete("/slug/:slug", (req, res) => {
   Product.deleteOne({ slug: req.params.slug })
     .then((product) => {
