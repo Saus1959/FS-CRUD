@@ -2,9 +2,12 @@ import "dotenv/config";
 import express from "express";
 import mongoose from "mongoose";
 import productRouter from "./routes/productRoutes.js";
+import userRouter from "./routes/userRoutes.js";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
+import authRouter from "./routes/authRoutes.js";
+import { authMiddleware } from "./middleware/auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -16,7 +19,10 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/uploads", express.static(path.join(__dirname, "public", "uploads")));
-app.use("/api/products", productRouter);
+app.use("/api/products", authMiddleware, productRouter);
+app.use("/api/users", authMiddleware, userRouter);
+
+app.use("/api/auth", authRouter);
 
 mongoose
   .connect(db_uri)

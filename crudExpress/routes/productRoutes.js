@@ -82,6 +82,7 @@ router.post("/", upload.array("images", 10), (req, res) => {
   const body = {
     ...req.body,
     images: (req.files ?? []).map((f) => `/uploads/${f.filename}`),
+    createdBy: req.user.id,
   };
   Product.create(body)
     .then((product) => {
@@ -104,7 +105,7 @@ router.post("/", upload.array("images", 10), (req, res) => {
 });
 
 router.patch("/slug/:slug", upload.array("images", 10), (req, res) => {
-  const { slug, images, ...updates } = req.body;
+  const { slug, images, createdBy, ...updates } = req.body;
 
   if (updates.discountPrice === "") updates.discountPrice = null;
 
@@ -112,13 +113,19 @@ router.patch("/slug/:slug", upload.array("images", 10), (req, res) => {
     updates.images = req.files.map((f) => `/uploads/${f.filename}`);
   }
 
-  Product.findOneAndUpdate({ slug: req.params.slug }, updates, {
-    returnDocument: "after",
-    runValidators: true,
-  })
+  Product.findOneAndUpdate(
+    { slug: req.params.slug, createdBy: req.user.id },
+    updates,
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  )
     .then((product) => {
       if (!product) {
-        return res.status(404).json({ error: "Product not found!" });
+        return res
+          .status(404)
+          .json({ error: "Product not found or you are not its owner!" });
       }
 
       res.status(200).json({
@@ -140,10 +147,12 @@ router.patch("/slug/:slug", upload.array("images", 10), (req, res) => {
 });
 
 router.delete("/slug/:slug", (req, res) => {
-  Product.deleteOne({ slug: req.params.slug })
+  Product.deleteOne({ slug: req.params.slug, createdBy: req.user.id })
     .then((product) => {
       if (product.deletedCount === 0) {
-        return res.status(404).json({ message: "Document not found" });
+        return res
+          .status(404)
+          .json({ message: "Product not found or you are not its owner" });
       }
 
       res.status(200).json({
@@ -153,12 +162,12 @@ router.delete("/slug/:slug", (req, res) => {
       });
     })
     .catch((err) => {
-      if (error.name === "CastError" || error.name === "BSONError") {
+      if (err.name === "CastError" || err.name === "BSONError") {
         return res.status(400).json({ message: "Invalid ID format" });
       }
 
       // 4. Handle unexpected database or server errors
-      console.error("Delete error:", error);
+      console.error("Delete error:", err);
       res.status(500).json({ message: "Internal server error" });
     });
 });
